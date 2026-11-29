@@ -1,0 +1,55 @@
+{
+  "name": "dsh-note",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Floating notes panel for the DeepSeek Harness chat interface.",
+  "license": "MIT",
+  "author": "belowthetree",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "notes",
+    "composer"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/belowthetree/dsh-note.git"
+  },
+  "homepage": "https://github.com/belowthetree/dsh-note#readme",
+  "bugs": {
+    "url": "https://github.com/belowthetree/dsh-note/issues"
+  },
+  "engines": {
+    "dsh": "^0.2.3-alpha.2"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    }
+  }
+}

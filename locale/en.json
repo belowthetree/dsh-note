@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Notes",
+    "description": "Adds a floating notes panel at the right side of the chat interface (hidden while Settings or another central panel is open). Drag the panel header to move it; the position is remembered. Use the + button to write a note: Save keeps it as a card, Close keeps the draft for the next open, and Cancel discards the edit. Each card offers Edit, which reopens the input box and updates the note in place, Fill, which puts the note into the current conversation's composer (appending after a blank line for a plain draft, or inserting at the cursor when the draft contains a chip, quote, or command), and Delete, which asks for a second click. Notes and drafts are stored in this browser profile's local storage; the agent and the model cannot read them, and clearing site data removes them.",
+    "detail": "docs/DETAIL.md"
+  }
+}
