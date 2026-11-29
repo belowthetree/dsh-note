@@ -1,5 +1,9 @@
 /**
- * dsh-note — browser half.
+ * `@belowthetree/dsh-floating-note` — browser half.
+ *
+ * The package was renamed from `dsh-note`; the locale namespace and localStorage
+ * keys keep their original `dsh-note` prefix so existing notes and panel
+ * positions survive the rename.
  *
  * Two seats, one owner:
  *  - `shell.overlay` (root scope) renders the floating notes panel. The entry
@@ -13,7 +17,7 @@
  * Host half stores nothing and the model never sees the notes.
  */
 window.__ModuleLoader__.load({
-  id: 'dsh-note',
+  id: '@belowthetree/dsh-floating-note',
   factory(require) {
     const React = require('react');
     const ReactDOM = require('react-dom');
@@ -21,7 +25,7 @@ window.__ModuleLoader__.load({
     const { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } = React;
 
     /** Runtime locale namespace; `locale/*.json` holds only Plugin Manager metadata. */
-    const NS = 'dsh-note';
+    const NS = 'dsh-floating-note';
     /** Stored note cards, newest first. */
     const NOTES_KEY = 'dsh-note.notes.v1';
     /** Draft kept by the input box's Close button. */
@@ -688,7 +692,7 @@ window.__ModuleLoader__.load({
 
     /**
      * Floating notes panel.
-     * @param props.t - locale seat for the `dsh-note` namespace.
+     * @param props.t - locale seat for the `dsh-floating-note` namespace.
      * @param props.bridge - composer hand-off store.
      * @param props.usePanelInfo - selects the active main panel; null means the conversation.
      * @returns the portaled panel.
@@ -1435,7 +1439,7 @@ window.__ModuleLoader__.load({
         const bridge = createComposerBridge();
         ctx.effect(
           () => ctx.locale.register(NS, { en: EN, zh: ZH }),
-          'dsh-note: dictionaries',
+          'dsh-floating-note: dictionaries',
         );
         ctx.slots.inject('shell.overlay', () => ctx.slots.register(
           { name: 'shell.overlay', id: 'dsh-note-panel', order: 30, locale: NS },

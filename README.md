@@ -1,10 +1,11 @@
-# dsh-note
+# dsh-floating-note
 
 A floating notes panel for the DeepSeek Harness chat interface. Jot reusable
 text (prompts, snippets, checklists), then drop a note into the composer when
 you need it.
 
-Repository: <https://github.com/belowthetree/dsh-note> · License: MIT
+npm package: `@belowthetree/dsh-floating-note` · Repository:
+<https://github.com/belowthetree/dsh-note> · License: MIT
 
 ## Where it appears
 
@@ -57,7 +58,9 @@ adding a note; in edit mode it changes to “保存会更新这条笔记，取�
 
 Notes, the unsent draft, the dragged placement, and the collapsed state are
 stored in this browser profile's local storage under `dsh-note.notes.v1`,
-`dsh-note.draft.v1`, `dsh-note.position.v1`, and `dsh-note.ui.v1`. If local
+`dsh-note.draft.v1`, `dsh-note.position.v1`, and `dsh-note.ui.v1`. The keys keep
+the original `dsh-note` prefix so upgrading from the pre-rename package
+preserves existing notes. If local
 storage refuses a note or draft write (private mode, quota, or a blocked
 origin), the panel shows a warning instead of implying the change was saved;
 a failed note write keeps the editor open so the text is not lost. The Host
@@ -70,7 +73,7 @@ devices.
 | File | Role |
 |---|---|
 | `package.json` | Bundle manifest: `dsh.bundle.patch` plus the `dsh.client` web half. |
-| `cordis.patch.yml` | Inserts the `dsh-note` loader row. |
+| `cordis.patch.yml` | Inserts the `dsh-floating-note` loader row. |
 | `index.js` | Host half; intentionally empty because the feature is browser-local. |
 | `client.js` | The panel, editor, note cards, composer hand-off, and dictionaries. |
 | `locale/en.json`, `locale/zh.json` | Plugin Manager title, description, and detail document. |
@@ -86,10 +89,11 @@ Clone this repository and add its directory to DSH:
 git clone https://github.com/belowthetree/dsh-note.git
 ```
 
-In **Plugins**, choose **Add plugin** and pick the cloned `dsh-note` directory,
-or install the package directory with the Plugin Manager. The bundle inserts
-one loader row and enables it; no restart is needed after installation in a
-running profile. The package is not published to npm.
+In **Plugins**, choose **Add plugin** and pick the cloned `dsh-note` directory
+(the package is `@belowthetree/dsh-floating-note`), or install the package
+directory with the Plugin Manager. The bundle inserts one loader row and
+enables it; no restart is needed after installation in a running profile. The
+package is not published to npm.
 
 After changing `client.js` in a linked local installation, recompose the row
 (for example by toggling it with the Plugin Manager) or reload the page; the

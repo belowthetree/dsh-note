@@ -1,5 +1,5 @@
 {
-  "name": "dsh-note",
+  "name": "@belowthetree/dsh-floating-note",
   "version": "1.0.0",
   "type": "module",
   "description": "Floating notes panel for the DeepSeek Harness chat interface.",
@@ -19,6 +19,9 @@
   "homepage": "https://github.com/belowthetree/dsh-note#readme",
   "bugs": {
     "url": "https://github.com/belowthetree/dsh-note/issues"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "engines": {
     "dsh": "^0.2.3-alpha.2"
