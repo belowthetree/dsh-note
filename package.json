@@ -1,6 +1,6 @@
 {
   "name": "@belowthetree/dsh-floating-note",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "description": "Floating notes panel for the DeepSeek Harness chat interface.",
   "license": "MIT",
