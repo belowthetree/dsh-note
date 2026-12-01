@@ -44,6 +44,7 @@ window.__ModuleLoader__.load({
       'panel.empty': 'No notes yet',
       'panel.emptyHint': 'Use + to add one',
       'panel.drag': 'Drag to move the panel',
+      'panel.dragExpand': 'Drag to move; click to expand',
       'editor.title': 'New note',
       'editor.editTitle': 'Edit note',
       'editor.label': 'Note content',
@@ -77,6 +78,7 @@ window.__ModuleLoader__.load({
       'panel.empty': '还没有笔记',
       'panel.emptyHint': '点击 + 添加',
       'panel.drag': '拖动移动面板',
+      'panel.dragExpand': '拖动移动，点击展开',
       'editor.title': '新建笔记',
       'editor.editTitle': '编辑笔记',
       'editor.label': '笔记内容',
@@ -423,7 +425,8 @@ window.__ModuleLoader__.load({
         user-select: none;
         touch-action: none;
       }
-      .dsh-note-root[data-dragging='true'] .dsh-note-head {
+      .dsh-note-root[data-dragging='true'] .dsh-note-head,
+      .dsh-note-root[data-dragging='true'] .dsh-note-pill {
         cursor: grabbing;
       }
       .dsh-note-grip {
@@ -666,7 +669,9 @@ window.__ModuleLoader__.load({
         font: inherit;
         font-size: 12px;
         line-height: 18px;
-        cursor: pointer;
+        cursor: grab;
+        touch-action: none;
+        user-select: none;
       }
       .dsh-note-pill:hover {
         background: var(--dsw-alias-bg-layer-1);
@@ -716,6 +721,16 @@ window.__ModuleLoader__.load({
       const rootRef = useRef(null);
       const positionRef = useRef(position);
       const dragRef = useRef(null);
+      /**
+       * Placement to restore on the next plain collapse.
+       *
+       * Expanding may clamp the panel into the viewport, which rewrites
+       * `position`; boxing the value keeps `{ value: null }` (the CSS default)
+       * distinct from "no restore pending". A panel drag or nudge clears it.
+       */
+      const preExpandPosition = useRef(null);
+      /** When the last pill drag ended; a trailing click must not expand. */
+      const pillDragEndAt = useRef(0);
       const preOpenPosition = useRef(null);
       const editorShifted = useRef(false);
       const draggedWhileEditing = useRef(false);
@@ -746,21 +761,24 @@ window.__ModuleLoader__.load({
           if (event.key === null || event.key === UI_KEY) {
             const next = loadCollapsed();
             /* A remote collapse waits until the local editor is closed. */
-            if (!next || !editorOpenRef.current) setCollapsed(next);
+            if (!next || !editorOpenRef.current) {
+              /* A remote toggle invalidates this window's pending collapse spot. */
+              preExpandPosition.current = null;
+              setCollapsed(next);
+            }
           }
           if (event.key === null || event.key === POS_KEY) {
+            /* A remote drag is authoritative; drop this window's restore point. */
+            preExpandPosition.current = null;
             const next = loadPosition();
             if (next === null) {
               positionRef.current = null;
               setPosition(null);
             } else {
               const node = rootRef.current;
-              const clamped = clampPosition(
-                next.left,
-                next.bottom,
-                node !== null ? node.offsetWidth : 316,
-                node !== null ? node.offsetHeight : 320,
-              );
+              const clamped = node === null
+                ? next
+                : clampVisible(next, node.offsetWidth, node.offsetHeight, pill.current);
               positionRef.current = clamped;
               setPosition(clamped);
             }
@@ -772,14 +790,34 @@ window.__ModuleLoader__.load({
         };
       }, []);
 
-      /** Clamp the displayed placement against the current root box (never persisted here). */
+      /**
+       * Clamp one placement in root coordinates against the visible box.
+       *
+       * Expanded, the visible box is the root itself. Collapsed, the pill is
+       * right-aligned inside the fixed-width root, so a placement near the left
+       * edge needs a negative root `left` to let the pill travel the whole
+       * viewport.
+       */
+      function clampVisible(current, rootWidth, rootHeight, pillNode) {
+        if (pillNode === null) return clampPosition(current.left, current.bottom, rootWidth, rootHeight);
+        const width = pillNode.offsetWidth;
+        const box = clampPosition(
+          current.left + rootWidth - width,
+          current.bottom,
+          width,
+          pillNode.offsetHeight,
+        );
+        return { left: box.left - rootWidth + width, bottom: box.bottom };
+      }
+
+      /** Clamp the displayed placement against the visible box (never persisted here). */
       function clampCurrent() {
         const current = positionRef.current;
         if (current === null) return;
-        const node = rootRef.current;
-        const width = node !== null ? node.offsetWidth : 316;
-        const height = node !== null ? node.offsetHeight : 320;
-        const next = clampPosition(current.left, current.bottom, width, height);
+        const root = rootRef.current;
+        /* Hidden behind a central panel: keep the spot and clamp when it returns. */
+        if (root === null) return;
+        const next = clampVisible(current, root.offsetWidth, root.offsetHeight, pill.current);
         if (next.left === current.left && next.bottom === current.bottom) return;
         positionRef.current = next;
         setPosition(next);
@@ -798,7 +836,7 @@ window.__ModuleLoader__.load({
       }, []);
 
       /* Re-clamp when the panel grows, expands, opens its editor, or becomes visible. */
-      useEffect(() => {
+      useLayoutEffect(() => {
         clampCurrent();
       }, [collapsed, editorOpen, notes.length, activePanelId]);
 
@@ -907,70 +945,122 @@ window.__ModuleLoader__.load({
         setPosition(next);
       }
 
-      /** Start dragging from the panel header, ignoring its buttons. */
-      function onHeaderPointerDown(event) {
+      /** Start dragging one surface; `mode` picks the panel header or the pill. */
+      function startDrag(event, mode) {
         if (dragRef.current !== null) return;
         if (event.button !== 0) return;
-        if (event.target instanceof Element && event.target.closest('button') !== null) return;
+        if (mode === 'panel' && event.target instanceof Element && event.target.closest('button') !== null) return;
         const root = rootRef.current;
         if (root === null) return;
-        const rect = root.getBoundingClientRect();
+        const node = mode === 'pill' ? pill.current : root;
+        if (node === null) return;
+        const rect = node.getBoundingClientRect();
         const current = positionRef.current;
         dragRef.current = {
           pointerId: event.pointerId,
           startX: event.clientX,
           startY: event.clientY,
-          left: current === null ? rect.left : current.left,
-          bottom: current === null ? window.innerHeight - rect.bottom : current.bottom,
+          mode,
+          pointerType: event.pointerType,
+          left: mode === 'pill' || current === null ? rect.left : current.left,
+          bottom: mode === 'pill' || current === null ? window.innerHeight - rect.bottom : current.bottom,
+          width: mode === 'pill' ? rect.width : root.offsetWidth,
+          height: mode === 'pill' ? rect.height : root.offsetHeight,
           moved: false,
         };
         root.dataset.dragging = 'true';
         event.currentTarget.setPointerCapture(event.pointerId);
-        event.preventDefault();
+        /* The header is a plain div; the pill is a button that keeps its click. */
+        if (mode === 'panel') event.preventDefault();
+        else pillDragEndAt.current = 0;
       }
 
-      /** Move the panel with the captured pointer, clamped to the viewport. */
-      function onHeaderPointerMove(event) {
+      /** Start dragging from the panel header, ignoring its buttons. */
+      function onHeaderPointerDown(event) {
+        startDrag(event, 'panel');
+      }
+
+      /** Start dragging the collapsed pill; a plain click still expands it. */
+      function onPillPointerDown(event) {
+        startDrag(event, 'pill');
+      }
+
+      /** Move the dragged surface with the captured pointer, clamped to the viewport. */
+      function onDragPointerMove(event) {
         const drag = dragRef.current;
         if (drag === null || event.pointerId !== drag.pointerId) return;
         const dx = event.clientX - drag.startX;
         const dy = event.clientY - drag.startY;
-        if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 3) return;
+        if (!drag.moved) {
+          /* The pill is also a click target, so it gets more slop than the header. */
+          const slop = drag.mode === 'pill' ? Math.hypot(dx, dy) : Math.abs(dx) + Math.abs(dy);
+          const threshold = drag.mode === 'pill' ? (drag.pointerType === 'touch' ? 8 : 5) : 3;
+          if (slop < threshold) return;
+        }
         drag.moved = true;
+        const root = rootRef.current;
+        if (drag.mode === 'pill') {
+          const box = clampPosition(drag.left + dx, drag.bottom - dy, drag.width, drag.height);
+          const rootWidth = root !== null ? root.offsetWidth : 316;
+          applyPosition({ left: box.left - rootWidth + drag.width, bottom: box.bottom });
+          return;
+        }
         if (editorOpen) draggedWhileEditing.current = true;
-        const node = rootRef.current;
-        const width = node !== null ? node.offsetWidth : 316;
-        const height = node !== null ? node.offsetHeight : 320;
+        preExpandPosition.current = null;
+        const width = root !== null ? root.offsetWidth : 316;
+        const height = root !== null ? root.offsetHeight : 320;
         applyPosition(clampPosition(drag.left + dx, drag.bottom - dy, width, height));
       }
 
-      /** Move the panel by one clamped step; used by keyboard arrow keys. */
+      /** Move the visible surface by one clamped step; used by keyboard arrow keys. */
       function moveBy(dx, dy) {
         const root = rootRef.current;
         if (root === null) return;
-        const rect = root.getBoundingClientRect();
-        const current = positionRef.current;
-        const left = current === null ? rect.left : current.left;
-        const bottom = current === null ? window.innerHeight - rect.bottom : current.bottom;
-        const next = clampPosition(left + dx, bottom - dy, root.offsetWidth, root.offsetHeight);
+        const pillNode = pill.current;
+        let next;
+        if (pillNode !== null) {
+          const rect = pillNode.getBoundingClientRect();
+          const box = clampPosition(
+            rect.left + dx,
+            window.innerHeight - rect.bottom - dy,
+            rect.width,
+            rect.height,
+          );
+          const rootWidth = root.offsetWidth;
+          next = { left: box.left - rootWidth + rect.width, bottom: box.bottom };
+        } else {
+          const rect = root.getBoundingClientRect();
+          const current = positionRef.current;
+          const left = current === null ? rect.left : current.left;
+          const bottom = current === null ? window.innerHeight - rect.bottom : current.bottom;
+          next = clampPosition(left + dx, bottom - dy, root.offsetWidth, root.offsetHeight);
+          preExpandPosition.current = null;
+          if (editorOpen) draggedWhileEditing.current = true;
+        }
         applyPosition(next);
         if (!writeStorage(POS_KEY, next)) flashNotice(t('storage.failed'), 'error');
-        if (editorOpen) draggedWhileEditing.current = true;
       }
 
-      /** Arrow keys on the focused grip move the panel 16px (48px with Shift). */
-      function onGripKeyDown(event) {
+      /** Arrow keys on the focused grip or pill move it 16px (48px with Shift). */
+      function onNudgeKeyDown(event) {
         const step = event.shiftKey ? 48 : 16;
         let dx = 0;
         let dy = 0;
         if (event.key === 'ArrowLeft') dx = -step;
         else if (event.key === 'ArrowRight') dx = step;
-        else if (event.key === 'ArrowUp') dy = step;
-        else if (event.key === 'ArrowDown') dy = -step;
+        else if (event.key === 'ArrowUp') dy = -step;
+        else if (event.key === 'ArrowDown') dy = step;
         else return;
         event.preventDefault();
         event.stopPropagation();
         moveBy(dx, dy);
+      }
+
+      /** Expand after a plain click; the click that trails a drag must not toggle. */
+      function onPillClick(event) {
+        /* Keyboard and assistive clicks report detail 0 and must not be swallowed. */
+        if (event.detail !== 0 && Date.now() - pillDragEndAt.current < 250) return;
+        toggleCollapsed();
       }
 
       /** Drop the drag state and its cursor affordance. */
@@ -987,6 +1077,7 @@ window.__ModuleLoader__.load({
         if (event.currentTarget.hasPointerCapture(event.pointerId)) {
           event.currentTarget.releasePointerCapture(event.pointerId);
         }
+        if (drag.mode === 'pill' && drag.moved) pillDragEndAt.current = Date.now();
         if (persist && drag.moved && positionRef.current !== null) {
           if (!writeStorage(POS_KEY, positionRef.current)) flashNotice(t('storage.failed'), 'error');
         }
@@ -1163,6 +1254,16 @@ window.__ModuleLoader__.load({
           return;
         }
         const next = !collapsed;
+        if (next) {
+          /* A plain collapse returns to the spot from before the expand clamp. */
+          const saved = preExpandPosition.current;
+          preExpandPosition.current = null;
+          if (saved !== null) applyPosition(saved.value);
+          /* Keep storage and the displayed pill spot from drifting apart. */
+          if (!writeStorage(POS_KEY, positionRef.current)) flashNotice(t('storage.failed'), 'error');
+        } else {
+          preExpandPosition.current = { value: positionRef.current };
+        }
         focusAfterToggle.current = next ? 'pill' : 'add';
         setCollapsed(next);
         writeStorage(UI_KEY, { collapsed: next });
@@ -1260,9 +1361,16 @@ window.__ModuleLoader__.load({
             type: 'button',
             className: 'dsh-note-pill',
             ref: pill,
-            title: t('panel.expand'),
+            title: t('panel.dragExpand'),
             'aria-label': t('panel.expand'),
-            onClick: toggleCollapsed,
+            'aria-keyshortcuts': 'ArrowLeft ArrowRight ArrowUp ArrowDown',
+            onClick: onPillClick,
+            onPointerDown: onPillPointerDown,
+            onPointerMove: onDragPointerMove,
+            onPointerUp: (event) => finishDrag(event, true),
+            onPointerCancel: (event) => finishDrag(event, false),
+            onLostPointerCapture: onLostPointerCapture,
+            onKeyDown: onNudgeKeyDown,
           },
           noteIcon(),
           h('span', null, t('panel.title')),
@@ -1277,7 +1385,7 @@ window.__ModuleLoader__.load({
               className: 'dsh-note-head',
               title: t('panel.drag'),
               onPointerDown: onHeaderPointerDown,
-              onPointerMove: onHeaderPointerMove,
+              onPointerMove: onDragPointerMove,
               onPointerUp: (event) => finishDrag(event, true),
               onPointerCancel: (event) => finishDrag(event, false),
               onLostPointerCapture: onLostPointerCapture,
@@ -1294,7 +1402,7 @@ window.__ModuleLoader__.load({
                   title: t('panel.drag'),
                   'aria-label': t('panel.drag'),
                   'aria-keyshortcuts': 'ArrowLeft ArrowRight ArrowUp ArrowDown',
-                  onKeyDown: onGripKeyDown,
+                  onKeyDown: onNudgeKeyDown,
                 },
                 dragIcon(),
               ),
