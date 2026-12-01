@@ -1,86 +1,81 @@
 # dsh-floating-note
 
-A floating notes panel for the DeepSeek Harness chat interface. Keep reusable
-prompts and snippets beside the composer, then fill one into the current
-conversation with a click.
+[English](README.en.md) | **简体中文**
 
-- npm: `@belowthetree/dsh-floating-note`
-- Repository: <https://github.com/belowthetree/dsh-note>
-- License: MIT
+一个悬浮在 DeepSeek Harness 聊天界面上的笔记面板。把可复用的提示词和片段放在输入框旁边，点一下即可填入当前对话。
 
-## Features
+- npm：`@belowthetree/dsh-floating-note`
+- 仓库：<https://github.com/belowthetree/dsh-note>
+- 许可证：MIT
 
-- Draggable floating panel; its position is remembered for this browser profile.
-- Add, edit, and delete notes; cards offer Edit, Delete, and Fill.
-- Fill puts a note into the current conversation's composer; an empty composer
-  is filled, a plain draft is appended, and structured drafts are edited at the
-  cursor so chips, quotes, and commands keep working.
-- English and Chinese UI; notes stay local and the model cannot read them.
+## 特性
 
-## Install
+- 悬浮面板可拖动，展开态和折叠态都支持；位置会被记住。
+- 支持新增、编辑和删除笔记；每张卡片提供「编辑」「删除」「填写」。
+- 「填写」会把笔记放入当前对话的输入框：空输入框直接填入，普通草稿另起一段追加；带引用卡片、引用文字或命令的结构化草稿则插入到光标处，保证这些结构不被破坏。
+- 界面支持中英文；笔记只保存在本地，模型无法读取。
 
-### From npm
+## 安装
 
-Install into a DSH profile, not into an arbitrary project.
+### 从 npm 安装
 
-1. Open **Plugins → Add plugin** in DSH.
-2. Enter `@belowthetree/dsh-floating-note` and install it.
+请安装到 DSH 的 profile 中，而不是任意项目。
 
-Or from a terminal, adding it to the desktop profile:
+1. 在 DSH 中打开 **插件 → 添加插件**。
+2. 输入 `@belowthetree/dsh-floating-note` 并安装。
+
+也可以在终端将它加入 desktop profile：
 
 ```sh
 dsh plugin --profile desktop add @belowthetree/dsh-floating-note
 ```
 
-Replace `desktop` with your profile name. If the registry copy is not available
-yet, use the source install below.
+把 `desktop` 换成你的 profile 名称。如果 registry 上还没有这个包，请使用下面的源码安装。
 
-### From source
+### 从源码安装
 
 ```sh
 git clone https://github.com/belowthetree/dsh-note.git
 ```
 
-Then choose the cloned `dsh-note` directory in **Plugins → Add plugin**. There
-is no build step.
+然后在 **插件 → 添加插件** 中选择克隆下来的 `dsh-note` 目录。无需构建。
 
-## Usage
+## 用法
 
-| Where | Action |
+| 位置 | 操作 |
 |---|---|
-| Header | Drag the grip to move; focus it and use arrow keys to nudge |
-| Header | `+` writes a note; the chevron collapses the panel |
-| Editor | Save, Close (keep the draft), or Cancel (discard) |
-| Card | Edit updates in place; Delete asks for a second click; Fill targets the composer |
+| 标题栏 | 拖动标题栏移动面板；聚焦左侧 grip 后可用方向键微调 |
+| 标题栏 | `+` 新建笔记；箭头按钮收起面板 |
+| 折叠胶囊 | 拖动移动；点击展开；聚焦后可用方向键微调 |
+| 编辑器 | 保存、关闭（保留草稿）或取消（丢弃本次编辑） |
+| 卡片 | 「编辑」原地更新；「删除」需要再点一次确认；「填写」填入输入框 |
 
-`Ctrl/Cmd+Enter` saves. `Esc` records a new-note draft; in edit mode it cancels.
-An edit shows Save and Cancel only — Save updates the existing card in place.
-The panel is hidden while Settings or another central panel is open.
+`Ctrl/Cmd+Enter` 保存。`Esc` 对新建笔记会保留草稿；编辑模式下则取消编辑。
+方向键每次移动面板或胶囊 16px，按住 Shift 为 48px。
+编辑时只显示「保存」和「取消」——「保存」会原地更新现有卡片。
+打开设置或其他中央面板时，本面板会隐藏。
 
-## Storage
+## 存储
 
-Notes, the draft, and the panel position live in this browser profile's local
-storage under the `dsh-note.*` keys. The Host stores nothing, the model cannot
-read the notes, and clearing the page's site data removes them.
+笔记、草稿和面板位置都保存在当前浏览器配置的 localStorage 中，键名形如 `dsh-note.*`。Host 端不存储任何内容，模型无法读取这些笔记；清除页面的站点数据会将它们一并删除。
 
-## Development
+## 开发
 
-| File | Role |
+| 文件 | 作用 |
 |---|---|
-| `client.js` | Panel, editor, cards, composer bridge, and UI dictionaries |
-| `index.js` | Empty Host half; the feature is browser-local |
-| `cordis.patch.yml` | Bundle loader row |
-| `locale/`, `docs/`, `icon.svg` | Plugin metadata, detail image, and icon |
+| `client.js` | 面板、编辑器、卡片、输入框桥接与界面文案 |
+| `index.js` | 空的 Host 半边；功能完全在浏览器端 |
+| `cordis.patch.yml` | Bundle 加载器行 |
+| `locale/`、`docs/`、`icon.svg` | 插件元数据、详情图与图标 |
 
-`client.js` is plain JavaScript, so there is no build step. Check a change with:
+`client.js` 是纯 JavaScript，无需构建。可用下面的命令检查改动：
 
 ```sh
 node --check client.js
 ```
 
-After editing a linked local install, recompose the row in **Plugins** or reload
-the page.
+修改以链接方式安装的本地副本后，在「插件」中重新加载该行，或刷新页面。
 
-## License
+## 许可证
 
 MIT
