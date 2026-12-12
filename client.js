@@ -7,11 +7,15 @@
  *
  * Two seats, one owner:
  *  - `shell.overlay` (root scope) renders the floating notes panel. The entry
- *    portals a fixed layer to `document.body`, so the panel floats above the
- *    conversation columns instead of inside the composer's scroll container.
- *  - `conversation.input.dock` (session scope) publishes the mounted
- *    composer's `inputActions` and current draft to the panel, so a note card
- *    can fill the composer of the conversation the user is looking at.
+ *    wraps a fixed layer in the slot's `useDocumentPortal` component, so the
+ *    panel lands in the document body — above the conversation columns and
+ *    outside the composer's scroll container — and keeps the source's package
+ *    style scope instead of hand-rolling a `react-dom` portal.
+ *  - `conversation.composer.dock` (session scope) publishes the mounted
+ *    composer's actions and current draft to the panel, so a note card can
+ *    fill the composer of the conversation the user is looking at. This seat
+ *    carries no owner props: the draft arrives through the `useInput` selector
+ *    hook and the actions through the `inputActions` standard prop.
  *
  * Notes and the unsent editor draft live in origin-scoped localStorage; the
  * Host half stores nothing and the model never sees the notes.
@@ -20,7 +24,6 @@ window.__ModuleLoader__.load({
   id: '@belowthetree/dsh-floating-note',
   factory(require) {
     const React = require('react');
-    const ReactDOM = require('react-dom');
     const h = React.createElement;
     const { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } = React;
 
@@ -286,26 +289,55 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * Publish one mounted composer to the panel.
-     * @param props.input - composer input state from the `conversation.input.dock` owner props.
+     * Identity selector: the bridge mirrors the whole published input document.
+     *
+     * A hoisted selector keeps one function identity across renders, so the
+     * snapshot hook re-reads the store instead of rebuilding its subscription.
+     * @param state - the Session's published input state.
+     * @returns the same state.
+     */
+    function wholeInput(state) {
+      return state;
+    }
+
+    /**
+     * Seat that binds one mounted composer to the panel.
+     *
+     * `conversation.composer.dock` carries no owner props, so the composer's
+     * input arrives through the `useInput` standard hook. A runtime that does
+     * not seat that hook mounts no bridge instead of crashing the dock entry;
+     * the panel then reports Fill as unavailable.
+     * @param props.useInput - selector hook over the Session's input state.
+     * @param props.inputActions - stable composer actions for the Session.
+     * @param props.bridge - factory-owned hand-off store.
+     * @returns the bound bridge, or nothing while the standard hook is absent.
+     */
+    function NoteComposerBridge({ useInput, inputActions, bridge }) {
+      if (typeof useInput !== 'function') return null;
+      return h(NoteComposerBridgeLive, { useInput, inputActions, bridge });
+    }
+
+    /**
+     * Mirror one mounted composer into the hand-off store.
+     * @param props.useInput - selector hook over the Session's input state.
      * @param props.inputActions - stable composer actions for the Session.
      * @param props.bridge - factory-owned hand-off store.
      * @returns nothing; the entry renders no DOM.
      */
-    function NoteComposerBridge({ input, inputActions, bridge }) {
+    function NoteComposerBridgeLive({ useInput, inputActions, bridge }) {
+      const input = useInput(wholeInput);
       const key = useRef(null);
       if (key.current === null) key.current = {};
-      const composerInput = input !== undefined ? input : null;
       const composerActions = inputActions !== undefined ? inputActions : null;
       useEffect(() => {
-        bridge.attach(key.current, composerInput, composerActions);
+        bridge.attach(key.current, input, composerActions);
         return () => {
           bridge.detach(key.current);
         };
       }, [bridge, composerActions]);
       useEffect(() => {
-        bridge.setInput(key.current, composerInput);
-      }, [bridge, composerInput]);
+        bridge.setInput(key.current, input);
+      }, [bridge, input]);
       return null;
     }
 
@@ -696,11 +728,45 @@ window.__ModuleLoader__.load({
     `;
 
     /**
+     * Seat that reads the slot's document portal before mounting the panel.
+     *
+     * `shell.overlay` supplies `useDocumentPortal` as a standard prop; the
+     * panel must not call that hook conditionally, so the guard lives in this
+     * thin seat and the hook-owning component mounts only when it exists.
+     * @param props.t - locale seat for the `dsh-floating-note` namespace.
+     * @param props.bridge - composer hand-off store.
+     * @param props.usePanelInfo - selects the active main panel.
+     * @param props.useDocumentPortal - standard prop returning the portal component.
+     * @returns the portaled panel, or nothing while the standard prop is absent.
+     */
+    function NotesPanelSeat({ t, bridge, usePanelInfo, useDocumentPortal }) {
+      if (typeof useDocumentPortal !== 'function') return null;
+      return h(NotesPanelPortal, { t, bridge, usePanelInfo, useDocumentPortal });
+    }
+
+    /**
+     * Bind the document portal once, then render the panel inside it.
+     *
+     * The portal keeps the source's package style scope and puts the fixed
+     * layer on the document body, where the composer's scroll container and
+     * stacking contexts cannot clip it.
+     * @param props.t - locale seat for the `dsh-floating-note` namespace.
+     * @param props.bridge - composer hand-off store.
+     * @param props.usePanelInfo - selects the active main panel.
+     * @param props.useDocumentPortal - standard prop returning the portal component.
+     * @returns the panel inside the document portal.
+     */
+    function NotesPanelPortal({ t, bridge, usePanelInfo, useDocumentPortal }) {
+      const Portal = useDocumentPortal();
+      return h(Portal, null, h(NotesPanel, { t, bridge, usePanelInfo }));
+    }
+
+    /**
      * Floating notes panel.
      * @param props.t - locale seat for the `dsh-floating-note` namespace.
      * @param props.bridge - composer hand-off store.
      * @param props.usePanelInfo - selects the active main panel; null means the conversation.
-     * @returns the portaled panel.
+     * @returns the panel layer the seat portals to the document body.
      */
     function NotesPanel({ t, bridge, usePanelInfo }) {
       const [notes, setNotes] = useState(loadNotes);
@@ -1524,20 +1590,17 @@ window.__ModuleLoader__.load({
         ? { right: '20px', bottom: '168px' }
         : { left: position.left + 'px', right: 'auto', bottom: position.bottom + 'px' };
 
-      return ReactDOM.createPortal(
-        h(
-          'div',
-          {
-            className: 'dsh-note-root',
-            ref: rootRef,
-            style: rootStyle,
-            'data-editing': editorOpen ? 'true' : 'false',
-          },
-          h('style', null, CSS),
-          editor,
-          panel,
-        ),
-        document.body,
+      return h(
+        'div',
+        {
+          className: 'dsh-note-root',
+          ref: rootRef,
+          style: rootStyle,
+          'data-editing': editorOpen ? 'true' : 'false',
+        },
+        h('style', null, CSS),
+        editor,
+        panel,
       );
     }
 
@@ -1551,16 +1614,17 @@ window.__ModuleLoader__.load({
         );
         ctx.slots.inject('shell.overlay', () => ctx.slots.register(
           { name: 'shell.overlay', id: 'dsh-note-panel', order: 30, locale: NS },
-          (props) => h(NotesPanel, {
+          (props) => h(NotesPanelSeat, {
             t: props.t,
             bridge,
             usePanelInfo: props.usePanelInfo,
+            useDocumentPortal: props.useDocumentPortal,
           }),
         ));
-        ctx.slots.inject('conversation.input.dock', () => ctx.slots.register(
-          { name: 'conversation.input.dock', id: 'dsh-note-composer-bridge', order: 40 },
+        ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register(
+          { name: 'conversation.composer.dock', id: 'dsh-note-composer-bridge', order: 40 },
           (props) => h(NoteComposerBridge, {
-            input: props.input,
+            useInput: props.useInput,
             inputActions: props.inputActions,
             bridge,
           }),
