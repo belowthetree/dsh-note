@@ -8,7 +8,7 @@ conversation with a click.
 
 - npm: `@belowthetree/dsh-floating-note`
 - Repository: <https://github.com/belowthetree/dsh-note>
-- License: MIT
+- License: MITNC-1.0
 
 ## Features
 
@@ -88,4 +88,4 @@ the page.
 
 ## License
 
-MIT
+[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)

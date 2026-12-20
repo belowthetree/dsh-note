@@ -6,7 +6,7 @@
 
 - npm：`@belowthetree/dsh-floating-note`
 - 仓库：<https://github.com/belowthetree/dsh-note>
-- 许可证：MIT
+- 许可证：MITNC-1.0
 
 ## 特性
 
@@ -78,4 +78,4 @@ node --check client.js
 
 ## 许可证
 
-MIT
+[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)

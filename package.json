@@ -3,7 +3,7 @@
   "version": "1.2.0",
   "type": "module",
   "description": "Floating notes panel for the DeepSeek Harness chat interface.",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "author": "belowthetree",
   "keywords": [
     "dsh",
